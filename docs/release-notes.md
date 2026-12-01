@@ -62,3 +62,13 @@
 - `X-HiBer-DebugStudio_2.0.0_x64-setup.exe`：单文件 NSIS 安装器（含 sidecar）
 - `X-HiBer-DebugStudio-0.2.0-win64.zip`：便携版（主程序 + sidecar + vsix）
 - `xh-neokeil-debug-0.1.4.vsix`
+# v0.2.1
+
+- 调试面板恢复**右侧纵向停靠**（更适合纵向 GDB 面板），可拖拽左边缘调宽，宽度记忆；
+- 变量监视升级：**可折叠树形结构**（▸/▾ + 分支线）、**表头（名称/类型/值）对齐**、
+  **双击修改值**、只读自动标记 🔒、值变化高亮、监视列表持久化、**刷新率 200ms–2s 可选**、**界面中文化**；
+- 调试面板深色配色统一；
+- sidecar 升级 0.1.6；VS Code 扩展 0.1.6（自动发现 bridge 端口）。
+
+硬件实测（F407ZG + ST-Link V3）：断点命中 `demo_step`，`g_ctrl`/`g_demo` 树展开、
+`g_ctrl.target` 写入 0.75 后回读一致，内存与寄存器读取正常。
