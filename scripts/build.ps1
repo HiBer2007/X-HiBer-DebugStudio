@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "0.2.2",
+    [string]$Version = "0.2.3",
     [switch]$SkipNeoKeil,
     [switch]$SkipVsix,
     [switch]$SkipFluxScope
@@ -64,7 +64,7 @@ if (-not $SkipFluxScope) { Get-FluxScopeArtifacts }
 
 # 旧产物清理
 Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch ("^xh-neokeil-debug-" + [regex]::Escape($Version) + "\.vsix$") -and $_.Name -notmatch "^xh-neokeil-debug-0\.1\.7\.vsix$" } |
+    Where-Object { $_.Name -notmatch ("^xh-neokeil-debug-" + [regex]::Escape($Version) + "\.vsix$") -and $_.Name -notmatch "^xh-neokeil-debug-0\.1\.8\.vsix$" } |
     Remove-Item -Force
 Get-ChildItem $dist -Filter "X-HiBer-DebugStudio-*-win64.zip" -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version) } | Remove-Item -Force
@@ -82,7 +82,7 @@ New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
 foreach ($f in @("X-HiBer-DebugStudio.exe", "neokeil-debug.exe")) {
     if (Test-Path (Join-Path $dist $f)) { Copy-Item (Join-Path $dist $f) $portableDir -Force }
 }
-Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.7" } |
+Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.8" } |
     Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName $portableDir -Force }
 Copy-Item (Join-Path $root "README.md") (Join-Path $portableDir "README.md") -Force
 Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portableZip -Force
@@ -92,7 +92,7 @@ $assets = @()
 $assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio.exe"
 $assets += Get-ChildItem $dist -Filter "neokeil-debug.exe"
 $assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio_*-setup.exe"
-$assets += Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.7" } | Select-Object -First 1
+$assets += Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.8" } | Select-Object -First 1
 $assets += Get-Item $portableZip
 $assets | ForEach-Object {
     $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash

@@ -26,6 +26,14 @@
 
 ![变量监视树](docs/img/studio-watch.png)
 
+调试面板分两页，连接表单不再常驻占空间：
+
+**监看页**（变量/寄存器/内存/调用栈/控制台/断点/实例）
+![监看页](docs/img/nk-monitor.png)
+
+**连接设置页**
+![连接设置](docs/img/nk-conn.png)
+
 F407ZG + ST-Link V3 实测截图：
 
 ![硬件调试会话](docs/img/studio-hardware.png)
