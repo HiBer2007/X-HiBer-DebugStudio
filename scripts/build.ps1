@@ -1,8 +1,8 @@
 param(
-    [string]$Version = "0.1.1",
+    [string]$Version = "0.2.0",
     [switch]$SkipNeoKeil,
-    [switch]$SkipFluxScope,
-    [switch]$SkipVsix
+    [switch]$SkipVsix,
+    [switch]$SkipFluxScope
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,65 +33,70 @@ function Package-Vsix {
     Get-ChildItem (Join-Path $nk "dist\*.vsix") | Copy-Item -Destination $dist -Force
 }
 
-function Build-FluxScope {
-    Write-Host "[FluxScope] locate / download artifact"
-    $built = Join-Path $fs "src-tauri\target\release\FluxScope.exe"
-    if (Test-Path $built) {
-        Copy-Item $built (Join-Path $dist "FluxScope.exe") -Force
+function Get-FluxScopeArtifacts {
+    Write-Host "[FluxScope] locate integrated app artifacts"
+    $rel = Join-Path $fs "src-tauri\target\release"
+    $app = Join-Path $rel "X-HiBer-DebugStudio.exe"
+    if (Test-Path $app) {
+        Copy-Item $app (Join-Path $dist "X-HiBer-DebugStudio.exe") -Force
+        Get-ChildItem (Join-Path $rel "bundle\nsis") -Filter "*.exe" -ErrorAction SilentlyContinue |
+            Copy-Item -Destination $dist -Force
+        return
+    }
+    if (Test-Path (Join-Path $dist "X-HiBer-DebugStudio.exe")) {
+        Write-Host "  using cached dist/X-HiBer-DebugStudio.exe"
         return
     }
 
-    $cached = Join-Path $dist "FluxScope.exe"
-    if (Test-Path $cached) {
-        Write-Host "  using cached dist/FluxScope.exe"
-        return
-    }
-
-    Write-Host "  no local build; downloading from fork CI..."
-    $tmp = Join-Path $env:TEMP ("fluxscope-artifact-" + [guid]::NewGuid().ToString("N"))
+    Write-Host "  downloading CI artifact..."
+    $tmp = Join-Path $env:TEMP ("debugstudio-artifact-" + [guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-    try {
-        gh run download -R HiBer2007/FluxScope --name FluxScope-windows-x64 -D $tmp 2>$null
-        $exe = Get-ChildItem $tmp -Recurse -Filter "*.exe" | Select-Object -First 1
-        if ($exe) {
-            Copy-Item $exe.FullName $cached -Force
-            return
-        }
-    } catch {
-        Write-Host "  download failed: $($_.Exception.Message)"
+    gh run download -R HiBer2007/FluxScope --name X-HiBer-DebugStudio-windows-x64 -D $tmp 2>$null
+    if (Test-Path $tmp) {
+        Get-ChildItem $tmp -Recurse -File | ForEach-Object { Copy-Item $_.FullName $dist -Force }
     }
-    Write-Warning "FluxScope.exe 未找到：请先在本仓库构建 FluxScope，或运行 CI 后再打包。"
 }
 
 if (-not $SkipNeoKeil) { Build-NeoKeil }
 if (-not $SkipNeoKeil -and -not $SkipVsix) { Package-Vsix }
-if (-not $SkipFluxScope) { Build-FluxScope }
+if (-not $SkipFluxScope) { Get-FluxScopeArtifacts }
 
-Write-Host "[Stage] launcher + docs"
-Copy-Item (Join-Path $root "launcher\Start-DebugStudio.ps1") $dist -Force
-Copy-Item (Join-Path $root "README.md") $dist -Force
+# 旧产物清理
+Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -notmatch ("^xh-neokeil-debug-" + [regex]::Escape($Version) + "\.vsix$") -and $_.Name -notmatch "^xh-neokeil-debug-0\.1\.2\.vsix$" } |
+    Remove-Item -Force
+Get-ChildItem $dist -Filter "X-HiBer-DebugStudio-*-win64.zip" -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -ne ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version) } | Remove-Item -Force
 
-$launcher = @'
-@echo off
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Start-DebugStudio.ps1" %*
-'@
-Set-Content -Path (Join-Path $dist "Start-DebugStudio.cmd") -Value $launcher -Encoding ascii
+Write-Host "[Stage] portable bundle"
+Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 
-$zip = Join-Path $dist ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version)
-if (Test-Path $zip) { Remove-Item $zip -Force }
-# 防止旧发布 zip 被再次打进新 zip
-Get-ChildItem $dist -Filter "X-HiBer-DebugStudio-*.zip" -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -ne $zip } | Remove-Item -Force
+$portableZip = Join-Path $dist ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version)
+if (Test-Path $portableZip) { Remove-Item $portableZip -Force }
 $shaFile = Join-Path $dist "SHA256SUMS.txt"
 if (Test-Path $shaFile) { Remove-Item $shaFile -Force }
-# 清理旧版本 vsix，避免打进发布包
-Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -ne ("xh-neokeil-debug-{0}.vsix" -f $Version) } | Remove-Item -Force
-Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip -Force
+# Portable：主程序 + sidecar + VSIX（不含安装器/其他 zip）
+$portableDir = Join-Path $env:TEMP ("studio-portable-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
+foreach ($f in @("X-HiBer-DebugStudio.exe", "neokeil-debug.exe")) {
+    if (Test-Path (Join-Path $dist $f)) { Copy-Item (Join-Path $dist $f) $portableDir -Force }
+}
+Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.2" } |
+    Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName $portableDir -Force }
+Copy-Item (Join-Path $root "README.md") (Join-Path $portableDir "README.md") -Force
+Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portableZip -Force
+Remove-Item $portableDir -Recurse -Force
 
-Get-ChildItem (Join-Path $dist "*.exe"), (Join-Path $dist "*.vsix"), $zip | ForEach-Object {
-    $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
-    "{0}  {1}" -f $hash, $_.Name
-} | Tee-Object -FilePath (Join-Path $dist "SHA256SUMS.txt")
+$assets = @()
+$assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio.exe"
+$assets += Get-ChildItem $dist -Filter "neokeil-debug.exe"
+$assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio_*-setup.exe"
+$assets += Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.2" } | Select-Object -First 1
+$assets += Get-Item $portableZip
+$assets | ForEach-Object {
+    $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+    "{0}  {1}" -f $h, $_.Name
+} | Out-File -FilePath $shaFile -Encoding utf8
+Get-Content $shaFile
 
 Write-Host "`nDone. Output: $dist"

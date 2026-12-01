@@ -1,65 +1,55 @@
 # X-HiBer Debug Studio
 
-把 **FluxScope**（波形/调参示波器）与 **X-HiBer NeoKeil Debug**（Keil 风格 GDB 调试栏 + MCP）
-组合成一个调试工作台：一边看波形调 PID，一边断点单步、读结构体/类实例。
+**一个窗口的集成调试工作台**：FluxScope 的 Rust/Tauri 后端 + 波形分析 UI + NeoKeil GDB 调试面板，
+调试后端作为 sidecar 由 Rust 后端隐藏拉起，终端不出现在任何地方。
 
-| 组件 | 仓库 | 作用 |
-|---|---|---|
-| FluxScope（Fork） | [HiBer2007/FluxScope](https://github.com/HiBer2007/FluxScope) | JustFloat/FireWater 波形、阶跃分析、FFT、MCP |
-| NeoKeil Debug | [HiBer2007/X-HiBer-NeoKeilDebug](https://github.com/HiBer2007/X-HiBer-NeoKeilDebug) | GDB 调试栏、监视、寄存器/内存、实例查询、MCP |
-| 本仓库 | X-HiBer-DebugStudio | submodule 组合、一键构建、发布 |
+| 组成 | 说明 |
+|---|---|
+| 前端 | FluxScope 的 `ui/`（示波器/分析/控件）+ 内嵌 `Debug` 面板（iframe 到 sidecar） |
+| Rust 后端 | 原有 FluxScope 引擎/MCP + `neokeil_start/stop/status`，负责拉起/管理调试 sidecar |
+| 调试 sidecar | `neokeil-debug.exe`（GDB/MI + Web UI + MCP），`CREATE_NO_WINDOW` + `--hide-console` |
+| VS Code 插件 | `xh-neokeil-debug-0.1.2.vsix`，调试面板在编辑器内，后端无终端，输出面板注册 **NeoKeil Debug** 通道 |
 
 ## 发布物
 
-- `neokeil-debug.exe`：单文件可移植调试后端（内嵌 Web UI，绑定 127.0.0.1）
-- `FluxScope.exe`：集成状态胶囊的示波器
-- `xh-neokeil-debug-0.1.0.vsix`：VS Code 扩展（NeoKeil 面板）
-- `X-HiBer-DebugStudio-<ver>-win64.zip`：以上三件套 + 启动脚本
-
-## 一键构建
-
-```powershell
-# 需要：CMake、MinGW-w64（或 MSVC）、Node、Rust（仅构建 FluxScope 时需要）
-.\scripts\build.ps1
-```
-
-产物在 `dist/`。脚本步骤：
-
-1. 构建 `third_party/X-HiBer-NeoKeilDebug`（CMake/Ninja，Release，静态链接）；
-2. 打包 VS Code 扩展（`vsce`，把 exe 与 UI 打进 vsix）；
-3. 取 `FluxScope.exe`：优先用已构建产物，其次从本 fork 的 GitHub Actions 构建下载；
-4. 生成启动脚本、README、SHA256 并打 zip。
-
-只重建其中一部分：
-
-```powershell
-.\scripts\build.ps1 -SkipFluxScope       # 只做 NeoKeil + VSIX
-.\scripts\build.ps1 -SkipNeoKeil         # 只打 FluxScope 包
-```
+- `X-HiBer-DebugStudio_0.2.0_x64-setup.exe`：**单文件安装器**（Tauri NSIS，含主程序与 sidecar，可安装到系统/当前用户）
+- `X-HiBer-DebugStudio-0.2.0-win64.zip`：免安装便携版（`X-HiBer-DebugStudio.exe` + `neokeil-debug.exe`）
+- `xh-neokeil-debug-0.1.2.vsix`：VS Code 扩展
 
 ## 使用
 
-解压 zip 后运行 `Start-DebugStudio.cmd`：
+1. 安装器安装后直接运行 **X-HiBer Debug Studio**（开始菜单/桌面）；
+   或解压便携版，双击 `X-HiBer-DebugStudio.exe`（务必保持 `neokeil-debug.exe` 同目录）。
+2. 顶部工具栏点击 **调试** 打开右侧调试面板（窗口内，不是第二个程序）：
+   断点 / 单步 / 变量树 / 实例查询（`chassis_.*`）/ 寄存器 / 内存 / 调用栈；
+3. 波形区照常接收 JustFloat/FireWater；
+4. 面板地址显示在调试面板标题栏（`127.0.0.1:<port>`），MCP 工具也可直接调 `POST /mcp`。
 
-1. 启动 `neokeil-debug.exe`（默认端口 7890，`--no-start`）；
-2. 启动 `FluxScope.exe`；
-3. 在 NeoKeil 面板里填 ELF/gdb/模式并 Connect，在 FluxScope 里接 JustFloat 波形；
-4. FluxScope 右下角胶囊显示 NeoKeil 状态（RUN/STOP/OFF）。
+> 调试后端随主程序一起由 Rust 侧拉起（应用启动约 0.8s 后自动就绪），不需要单独启动任何进程。
 
-也可以只装 VS Code 插件：`code --install-extension xh-neokeil-debug-0.1.0.vsix`，
-在命令面板执行 **NeoKeil: 连接目标**。
+## VS Code
+
+```powershell
+code --install-extension xh-neokeil-debug-0.1.2.vsix
+```
+
+命令面板 → **NeoKeil: 连接目标**；后端由扩展进程启动（无终端），日志在
+**输出 → NeoKeil Debug** 通道。
+
+## 构建
+
+```powershell
+.\scripts\build.ps1                 # 构建 sidecar + vsix，并从 FluxScope CI 取集成版产物
+.\scripts\build.ps1 -SkipFluxScope  # 只做 NeoKeil 部分
+```
+
+FluxScope 集成版（Rust）由本仓库 submodule 的 CI 构建：
+下载 `X-HiBer-DebugStudio.exe`、NSIS 安装器与 sidecar。
 
 ## 目录
 
 ```
-third_party/FluxScope               # submodule（fork，含 neokeil.js 集成）
-third_party/X-HiBer-NeoKeilDebug    # submodule（C++ 后端 + Web UI + MCP）
-scripts/build.ps1                   # 一键构建/打包
-launcher/Start-DebugStudio.ps1      # 启动器（被 build.ps1 拷进 zip）
-```
-
-## 发布
-
-```powershell
-gh release create v0.1.0 dist/*.zip dist/*.vsix --title "v0.1.0" --notes-file docs/release-notes.md
+third_party/FluxScope               # submodule：集成版前端 + Rust 后端（sidecar 管理）
+third_party/X-HiBer-NeoKeilDebug    # submodule：调试 sidecar + VS Code 扩展
+scripts/build.ps1                   # 一键打包/校验
 ```
