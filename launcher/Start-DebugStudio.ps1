@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Elf = "",
     [string]$Gdb = "arm-none-eabi-gdb",
     [string]$Mode = "openocd",
@@ -13,15 +13,15 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if (-not $NoNeoKeil) {
     $nk = Join-Path $here "neokeil-debug.exe"
-    if (-not (Test-Path $nk)) { throw "缺少 neokeil-debug.exe（请解压完整发布包）" }
-    $args = @("--port", "$Port")
+    if (-not (Test-Path $nk)) { throw "missing neokeil-debug.exe (unpack the full release zip)" }
+    $nkArgs = @("--port", "$Port")
     if ($Elf) {
-        $args += @("--elf", $Elf, "--gdb", $Gdb, "--mode", $Mode)
+        $nkArgs += @("--elf", $Elf, "--gdb", $Gdb, "--mode", $Mode)
     } else {
-        $args += "--no-start"
+        $nkArgs += "--no-start"
     }
-    Write-Host "[start] neokeil-debug $($args -join ' ')"
-    Start-Process -FilePath $nk -ArgumentList $args -WorkingDirectory $here | Out-Null
+    Write-Host "[start] neokeil-debug $($nkArgs -join ' ')"
+    Start-Process -FilePath $nk -ArgumentList $nkArgs -WorkingDirectory $here | Out-Null
 
     if ($OpenBrowser) {
         for ($i = 0; $i -lt 40; $i++) {
@@ -43,8 +43,9 @@ if (-not $NoFluxScope) {
         Write-Host "[start] FluxScope"
         Start-Process -FilePath $fx -WorkingDirectory $here | Out-Null
     } else {
-        Write-Warning "未找到 FluxScope.exe，跳过示波器。"
+        Write-Warning "FluxScope.exe not found, skipping oscilloscope."
     }
 }
 
-Write-Host "`nNeoKeil: http://127.0.0.1:$Port/   (FluxScope 右下角胶囊会显示状态)"
+Write-Host ""
+Write-Host "NeoKeil: http://127.0.0.1:$Port/  (FluxScope status pill shows NeoKeil state)"

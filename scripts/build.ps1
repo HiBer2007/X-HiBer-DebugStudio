@@ -79,6 +79,8 @@ Set-Content -Path (Join-Path $dist "Start-DebugStudio.cmd") -Value $launcher -En
 
 $zip = Join-Path $dist ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version)
 if (Test-Path $zip) { Remove-Item $zip -Force }
+$shaFile = Join-Path $dist "SHA256SUMS.txt"
+if (Test-Path $shaFile) { Remove-Item $shaFile -Force }
 Compress-Archive -Path (Join-Path $dist "*") -DestinationPath $zip -Force
 
 Get-ChildItem (Join-Path $dist "*.exe"), (Join-Path $dist "*.vsix"), $zip | ForEach-Object {
