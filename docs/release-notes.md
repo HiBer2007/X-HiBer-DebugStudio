@@ -27,3 +27,38 @@
 - Rust 后端无法在无 Rust 工具链的机器上本地构建：FluxScope 集成版由 GitHub Actions
   （`windows-latest`）构建，工作流会下载 NeoKeil v0.1.2 资产作为 sidecar 一并打包。
 - Tauri 依赖系统 WebView2（Windows 10/11 一般已预装）。
+# v0.2.0（单窗口集成版，硬件实测）
+
+## 集成形态
+
+- 一个 Tauri 窗口：FluxScope 波形/分析 UI + 底部停靠的 NeoKeil 调试面板；
+- 调试面板为**底部堆叠**布局：右侧读值抽屉保持完整可见，波形区只缩放高度；
+- 面板顶部边缘可**拖拽调高**（180px–78% 窗口高度），高度记忆；
+- 调试面板**深色主题**，与主界面一致；
+- 后端管理：Rust 侧 `neokeil_start/stop/status` 隐藏拉起 sidecar（无终端），退出自动结束。
+
+## 硬件实测（2026-12-01，STM32F407ZGT6 + ST-Link V3）
+
+在集成 GUI 内完成真实调试：
+
+| 步骤 | 结果 |
+|---|---|
+| 连接（OpenOCD 12、ST-Link V3、3.25V） | 停在 `main.cpp:76 demo_step` |
+| `demo_step` 断点命中 | `breakpoint-hit`，`main.cpp:77` |
+| `g_counter` | 0 → 单步后 1 |
+| `g_ctrl` 成员树 | kp=2, ki=0.1, kd=0.01, state=1, target=0.5 |
+| 内存 0x20000000 | `a5a5a5a5 0000803e 0000c03f 01000000`（与固件初值一致） |
+| 截图 | docs/img/studio-hardware.png |
+
+## VS Code（扩展 v0.1.4）
+
+- 命令 **NeoKeil: 打开左右工作区**：主编辑区左 FluxScope、右 Debug 两个可拖动编辑区（默认左右分页）；
+- **Run & Debug 区新增“NeoKeil 监视”视图**：连接信息（端口/状态/停点）、固定监视表达式实时值、
+  打开调试/FluxScope/左右工作区的开关；
+- 激活即注册输出通道 **NeoKeil Debug**，记录启动参数/停止/错误。
+
+## 发布物
+
+- `X-HiBer-DebugStudio_2.0.0_x64-setup.exe`：单文件 NSIS 安装器（含 sidecar）
+- `X-HiBer-DebugStudio-0.2.0-win64.zip`：便携版（主程序 + sidecar + vsix）
+- `xh-neokeil-debug-0.1.4.vsix`

@@ -16,6 +16,15 @@
 - `X-HiBer-DebugStudio-0.2.0-win64.zip`：免安装便携版（`X-HiBer-DebugStudio.exe` + `neokeil-debug.exe`）
 - `xh-neokeil-debug-0.1.2.vsix`：VS Code 扩展
 
+
+## 界面
+
+![集成主界面](docs/img/studio-main.png)
+
+调试面板停靠在窗口底部（**不遮挡右侧读值抽屉**，波形区满宽），可拖拽顶部边缘调高，
+深色主题与主界面一致；F407ZG + ST-Link V3 实测截图：
+
+![硬件调试会话](docs/img/studio-hardware.png)
 ## 使用
 
 1. 安装器安装后直接运行 **X-HiBer Debug Studio**（开始菜单/桌面）；

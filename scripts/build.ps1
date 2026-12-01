@@ -37,14 +37,15 @@ function Get-FluxScopeArtifacts {
     Write-Host "[FluxScope] locate integrated app artifacts"
     $rel = Join-Path $fs "src-tauri\target\release"
     $app = Join-Path $rel "X-HiBer-DebugStudio.exe"
+    if (-not (Test-Path $app)) { $app = Join-Path $rel "FluxScope.exe" }
     if (Test-Path $app) {
         Copy-Item $app (Join-Path $dist "X-HiBer-DebugStudio.exe") -Force
         Get-ChildItem (Join-Path $rel "bundle\nsis") -Filter "*.exe" -ErrorAction SilentlyContinue |
             Copy-Item -Destination $dist -Force
         return
     }
-    if (Test-Path (Join-Path $dist "X-HiBer-DebugStudio.exe")) {
-        Write-Host "  using cached dist/X-HiBer-DebugStudio.exe"
+    if ((Test-Path (Join-Path $dist "X-HiBer-DebugStudio.exe")) -or (Test-Path (Join-Path $dist "FluxScope.exe"))) {
+        Write-Host "  using cached integrated app"
         return
     }
 
@@ -63,7 +64,7 @@ if (-not $SkipFluxScope) { Get-FluxScopeArtifacts }
 
 # 旧产物清理
 Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -notmatch ("^xh-neokeil-debug-" + [regex]::Escape($Version) + "\.vsix$") -and $_.Name -notmatch "^xh-neokeil-debug-0\.1\.2\.vsix$" } |
+    Where-Object { $_.Name -notmatch ("^xh-neokeil-debug-" + [regex]::Escape($Version) + "\.vsix$") -and $_.Name -notmatch "^xh-neokeil-debug-0\.1\.4\.vsix$" } |
     Remove-Item -Force
 Get-ChildItem $dist -Filter "X-HiBer-DebugStudio-*-win64.zip" -ErrorAction SilentlyContinue |
     Where-Object { $_.Name -ne ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version) } | Remove-Item -Force
@@ -81,7 +82,7 @@ New-Item -ItemType Directory -Force -Path $portableDir | Out-Null
 foreach ($f in @("X-HiBer-DebugStudio.exe", "neokeil-debug.exe")) {
     if (Test-Path (Join-Path $dist $f)) { Copy-Item (Join-Path $dist $f) $portableDir -Force }
 }
-Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.2" } |
+Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.4" } |
     Select-Object -First 1 | ForEach-Object { Copy-Item $_.FullName $portableDir -Force }
 Copy-Item (Join-Path $root "README.md") (Join-Path $portableDir "README.md") -Force
 Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $portableZip -Force
@@ -91,7 +92,7 @@ $assets = @()
 $assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio.exe"
 $assets += Get-ChildItem $dist -Filter "neokeil-debug.exe"
 $assets += Get-ChildItem $dist -Filter "X-HiBer-DebugStudio_*-setup.exe"
-$assets += Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.2" } | Select-Object -First 1
+$assets += Get-ChildItem $dist -Filter "xh-neokeil-debug-*.vsix" | Where-Object { $_.Name -match "0\.1\.4" } | Select-Object -First 1
 $assets += Get-Item $portableZip
 $assets | ForEach-Object {
     $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
