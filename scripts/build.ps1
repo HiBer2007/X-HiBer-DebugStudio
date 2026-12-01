@@ -79,6 +79,9 @@ Set-Content -Path (Join-Path $dist "Start-DebugStudio.cmd") -Value $launcher -En
 
 $zip = Join-Path $dist ("X-HiBer-DebugStudio-{0}-win64.zip" -f $Version)
 if (Test-Path $zip) { Remove-Item $zip -Force }
+# 防止旧发布 zip 被再次打进新 zip
+Get-ChildItem $dist -Filter "X-HiBer-DebugStudio-*.zip" -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -ne $zip } | Remove-Item -Force
 $shaFile = Join-Path $dist "SHA256SUMS.txt"
 if (Test-Path $shaFile) { Remove-Item $shaFile -Force }
 # 清理旧版本 vsix，避免打进发布包
