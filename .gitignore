@@ -1,0 +1,7 @@
+dist/
+build/
+*.zip
+*.exe
+*.vsix
+third_party/*/build/
+third_party/FluxScope/src-tauri/target/

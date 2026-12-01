@@ -1,0 +1,6 @@
+[submodule "third_party/FluxScope"]
+	path = third_party/FluxScope
+	url = https://github.com/HiBer2007/FluxScope.git
+[submodule "third_party/X-HiBer-NeoKeilDebug"]
+	path = third_party/X-HiBer-NeoKeilDebug
+	url = https://github.com/HiBer2007/X-HiBer-NeoKeilDebug.git
